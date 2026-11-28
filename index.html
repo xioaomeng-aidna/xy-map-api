@@ -1,1 +1,87 @@
 
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MallNav XY 錨點測試</title>
+  <style>
+    body { font-family: sans-serif; max-width: 560px; margin: 24px auto; padding: 0 16px; }
+    input, button { box-sizing: border-box; width: 100%; padding: 12px; margin: 6px 0; font-size: 16px; }
+    button { cursor: pointer; }
+    li { margin: 10px 0; }
+    #status { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>MallNav XY 錨點測試</h1>
+
+  <form id="anchorForm">
+    <input id="anchorId" placeholder="錨點 ID，例如 A001" required>
+    <input id="x" type="number" step="any" placeholder="X 座標" required>
+    <input id="y" type="number" step="any" placeholder="Y 座標" required>
+    <input id="label" placeholder="名稱（可留空）">
+    <button type="submit">新增錨點</button>
+  </form>
+
+  <button id="refresh">重新載入錨點</button>
+  <p id="status"></p>
+  <h2>錨點列表</h2>
+  <ul id="anchors"></ul>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const listEl = document.getElementById("anchors");
+
+    async function loadAnchors() {
+      statusEl.textContent = "正在載入…";
+      try {
+        const response = await fetch("/api/anchors");
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const anchors = await response.json();
+
+        listEl.replaceChildren();
+        anchors.forEach(anchor => {
+          const li = document.createElement("li");
+          li.textContent =
+            `${anchor.id} — X: ${anchor.x}, Y: ${anchor.y}` +
+            (anchor.label ? ` — ${anchor.label}` : "");
+          listEl.appendChild(li);
+        });
+        statusEl.textContent = `已載入 ${anchors.length} 個錨點`;
+      } catch (error) {
+        statusEl.textContent = "載入失敗：" + error.message;
+      }
+    }
+
+    document.getElementById("anchorForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const anchor = {
+        id: document.getElementById("anchorId").value.trim(),
+        x: document.getElementById("x").value,
+        y: document.getElementById("y").value,
+        label: document.getElementById("label").value.trim()
+      };
+
+      try {
+        const response = await fetch("/api/anchors", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(anchor)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "HTTP " + response.status);
+
+        statusEl.textContent = "錨點已新增：" + result.id;
+        event.target.reset();
+        await loadAnchors();
+      } catch (error) {
+        statusEl.textContent = "新增失敗：" + error.message;
+      }
+    });
+
+    document.getElementById("refresh").addEventListener("click", loadAnchors);
+    loadAnchors();
+  </script>
+</body>
+  </html>
